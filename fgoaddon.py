@@ -2,12 +2,13 @@
 python 3.11
 Usage: mitmdump -p 8888 -s fgoaddon.py
 """
+
 import base64
 import datetime
 import re
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from mitmproxy import http
 
@@ -48,7 +49,7 @@ def get_region(
     flow: http.HTTPFlow, path1: str | None = None, path2: str | None = None
 ) -> Region | None:
     uri = urlparse(flow.request.url)
-    hostname, path = uri.hostname, uri.path
+    hostname, path = uri.hostname, uri.path + "?" + uri.query
     if not hostname:
         return
     if "game.fate-go.jp" in hostname:
@@ -81,7 +82,7 @@ class TopLoginAddOn:
         content = flow.response.content
         assert content
         if region in CN_TW_REGIONS and content.startswith(b"ey"):
-            content = base64.urlsafe_b64decode(content)
+            content = base64.urlsafe_b64decode(unquote(content))
         save_response(content, region, "toplogin")
 
 

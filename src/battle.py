@@ -4,7 +4,7 @@ from typing import Literal
 
 from mitmproxy import http
 
-from .common import CN_TW_REGIONS, get_region, save_response
+from .common import CN_TW_REGIONS, decode_cn_json_body, get_region, save_response
 
 UserSvtType = Literal[
     "userSvt", "myUserSvt", "myUserSvtEquip", "enemyUserSvt", "transformUserSvt"
@@ -21,7 +21,7 @@ class BattleSetupAddOn:
         assert content
         use_b64 = region in CN_TW_REGIONS and content.startswith(b"ey")
         if use_b64:
-            content = base64.urlsafe_b64decode(content)
+            content = decode_cn_json_body(content)
         save_response(content, region, "toplogin")
         data = json.loads(content)
         # start

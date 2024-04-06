@@ -4,7 +4,7 @@ import hashlib
 import re
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import orjson
 from mitmproxy import http
@@ -33,6 +33,12 @@ def fmt_date(timestamp=None):
     return dt.strftime(f"%Y%m%d_%H%M%S")
 
 
+def decode_cn_json_body(content: bytes) -> bytes:
+    if content.startswith(b"ey"):
+        content = base64.urlsafe_b64decode(unquote(content))
+    return content
+
+
 def save_response(content: bytes, region: Region, key: str):
     project_root = Path(__file__).resolve().parents[1]
     folder = project_root / "dump" / key
@@ -47,7 +53,7 @@ def get_region(
     flow: http.HTTPFlow, path1: str | None = None, path2: str | None = None
 ) -> Region | None:
     uri = urlparse(flow.request.url)
-    hostname, path = uri.hostname, uri.path
+    hostname, path = uri.hostname, uri.path + "?" + uri.query
     if not hostname:
         return
     if "game.fate-go.jp" in hostname:

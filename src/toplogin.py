@@ -2,7 +2,7 @@ import base64
 
 from mitmproxy import http
 
-from .common import CN_TW_REGIONS, get_region, save_response
+from .common import CN_TW_REGIONS, decode_cn_json_body, get_region, save_response
 
 
 class TopLoginAddOn:
@@ -16,6 +16,6 @@ class TopLoginAddOn:
         assert flow.response
         content = flow.response.content
         assert content
-        if region in CN_TW_REGIONS and content.startswith(b"ey"):
-            content = base64.urlsafe_b64decode(content)
+        if region in CN_TW_REGIONS:
+            content = decode_cn_json_body(content)
         save_response(content, region, "toplogin")
