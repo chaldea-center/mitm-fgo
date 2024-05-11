@@ -1,6 +1,7 @@
 """
 python 3.11
-Usage: mitmdump -p 8888 -s fgoaddon.py
+Updated/更新日期: 2024-05-11
+Usage/用法 (CMD/PowerShell): mitmdump -p 8888 -s fgoaddon.py
 """
 
 import base64
@@ -36,12 +37,15 @@ def fmt_date(timestamp=None):
     return dt.strftime(f"%Y%m%d_%H%M%S")
 
 
-def save_response(content: bytes, region: Region, key: str):
+def save_response(content: bytes | str, region: Region, key: str):
     filename = f"{key}_{region.value}_{fmt_date()}.json"
     folder = Path(key)
     fp = folder / filename
     folder.mkdir(parents=True, exist_ok=True)
-    fp.write_bytes(content)
+    if isinstance(content, str):
+        fp.write_text(content, "utf-8")
+    else:
+        fp.write_bytes(content)
     print(f"{fp} saved")
 
 
@@ -67,7 +71,7 @@ def get_region(
         elif re.search(r".*-bili-fate\.bilibiligame\.net", hostname):
             return Region.CN_Android
         elif re.search(r".*-uo-fate\.bilibiligame\.net", hostname):
-            return Region.CN_Android
+            return Region.CN_qudao
 
 
 class TopLoginAddOn:

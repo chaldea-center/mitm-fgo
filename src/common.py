@@ -39,13 +39,16 @@ def decode_cn_json_body(content: bytes) -> bytes:
     return content
 
 
-def save_response(content: bytes, region: Region, key: str):
+def save_response(content: bytes | str, region: Region, key: str):
     project_root = Path(__file__).resolve().parents[1]
     folder = project_root / "dump" / key
     filename = f"{key}_{region.value}_{fmt_date()}.json"
     fp = folder / filename
     folder.mkdir(parents=True, exist_ok=True)
-    fp.write_bytes(content)
+    if isinstance(content, str):
+        fp.write_text(content, "utf-8")
+    else:
+        fp.write_bytes(content)
     print(f"Saved: {fp}")
 
 
@@ -71,7 +74,7 @@ def get_region(
         elif re.search(r".*-bili-fate\.bilibiligame\.net", hostname):
             return Region.CN_Android
         elif re.search(r".*-uo-fate\.bilibiligame\.net", hostname):
-            return Region.CN_Android
+            return Region.CN_qudao
 
 
 def calc_auth_code(params: dict, secretKey: str) -> str:
