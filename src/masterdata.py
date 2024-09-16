@@ -1,38 +1,33 @@
 import base64
+import json
 import zlib
 from pathlib import Path
 
 import msgpack
-import orjson
 
 # from py3rijndael import Pkcs7Padding, RijndaelCbc
 from cppdael import MODE_CBC, Pkcs7Padding, decrypt_unpad, pad_encrypt
 from mitmproxy import http
 
-from .common import Region, calc_auth_code, dump_json, makedir, read_text, save_text
+from .common import Region, calc_auth_code, save_response
 
 
 class MasterDataAddOn:
     def __init__(self, gamedata_folder: str | Path) -> None:
         self.gamedata_folder = Path(gamedata_folder)
-
-    def get_bin_and_folder(self, region: Region) -> tuple[Path, Path]:
-        folder = self.gamedata_folder / region
-        return folder / "master.bin", folder / "master"
+        self.master_bin = self.gamedata_folder / "master.bin"
+        self.master_folder = self.gamedata_folder / "master"
 
     def request(self, flow: http.HTTPFlow):
         url = flow.request.url
-
+        # JP
         if "game.fate-go.jp/gamedata/top" in url:
             from .config import settings
-
             your_secretKey = settings.jp_secretKey
             if not your_secretKey:
                 print("secretKey not provided, skip masterdata modification")
                 return
-            region = Region.JP
-            master_bin, master_folder = self.get_bin_and_folder(region)
-            if master_bin.exists() and master_folder.exists():
+            if self.master_bin.exists() and self.master_folder.exists():
                 print("local master data exists")
                 return
 
@@ -59,36 +54,39 @@ class MasterDataAddOn:
             print(url)
         if not response:
             return
+        self.master_folder.mkdir(parents=True,exist_ok=True)
 
         # gamedata/top
         if "masterdata-update.fate-go.jp/AWS.release/" in url:
-            region = Region.JP
-            master_bin, master_folder = self.get_bin_and_folder(region)
-            makedir(master_folder)
-
+            # JP
             key = b"pX6q6xK2UymhFKcaGHHUlfXqfTsWF0uH"
             # na_key = b"6OScqiI59EU3WM8U1TDYCHyKnKbQvoyE"
             resp_data = response.json()
-            if master_bin.exists() and master_folder.exists():
+            if self.master_bin.exists() and self.master_folder.exists():
                 local_data: dict = {}
-                for fp in master_folder.glob("*.json"):
+                for fp in self.master_folder.glob("*.json"):
                     name = fp.name[:-5]
-                    mst_items = orjson.loads(fp.read_bytes())
+                    mst_items = json.loads(fp.read_text('utf-8'))
                     local_data[name] = mst_items
                 if local_data:
-                    local_master = read_text(master_bin)
+                    print("replacing masterdata with local data")
+                    local_master = self.master_bin.read_text('utf-8')
                     iv = get_master_iv(local_master)
                     final_master = encrypt_masterdata(key, iv, local_data)
                     resp_data["response"][0]["success"]["master"] = final_master
-                    response.set_content(dump_json(resp_data))
-                    print("loaded local masterdata")
+                    response.set_text(json.dumps(resp_data, ensure_ascii=False))
             else:
                 master: str = resp_data["response"][0]["success"]["master"]
-                save_text(master, master_bin)
+                self.master_bin.write_text(master,'utf-8')
                 iv, masterdata = decrypt_masterdata(key, master)
                 for k, v in masterdata.items():
-                    dump_json(v, master_folder / f"{k}.json", indent=True)
-                print(f"saved masterdata to {master_folder}")
+                    data = json.dumps(v, ensure_ascii=False, indent=2)
+                    self.master_folder.joinpath(f"{k}.json").write_text(data,'utf-8')
+                save_response(
+                    json.dumps(masterdata, ensure_ascii=False, indent=2).encode(),
+                    Region.JP,
+                    "masterdata",
+                )
         else:
             return
         assert flow.response
